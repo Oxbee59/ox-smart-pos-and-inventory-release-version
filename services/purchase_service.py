@@ -192,7 +192,7 @@ def update_product(
 
         # Fetch current batch and product
         cursor.execute("""
-            SELECT pb.product_id, p.name, p.brand, p.category, p.cost_price, p.selling_price, p.discount,
+            SELECT pb.product_id, p.name, p.brand, p.category, pb.cost_price, pb.selling_price, COALESCE(pb.discount, 0),
                    pb.source, pb.remaining_quantity, pb.quantity, pb.original_quantity, pb.original_date,
                    pb.original_cost_price, pb.original_selling_price, pb.original_discount
             FROM purchase_batches pb
@@ -208,9 +208,11 @@ def update_product(
         old_product_name = result[1]
         old_product_brand = result[2]
         old_category = result[3]
-        old_cost_price = result[4]
-        old_selling_price = result[5]
-        old_discount = result[6]
+        if not category:  # OXFIX_V1: page did not send one, keep the current category
+            category = old_category
+        old_cost_price = float(result[4] or 0)
+        old_selling_price = float(result[5] or 0)
+        old_discount = float(result[6] or 0)
         old_source = result[7] if len(result) > 7 else 'Unknown'
         current_remaining = result[8] if len(result) > 8 else 0
         current_total = result[9] if len(result) > 9 else 0
@@ -993,15 +995,29 @@ def get_source_suggestions(keyword):
 
 def search_products_by_name_or_brand(keyword, category=None, exclude_category=None):
     """
-    Search products by name or brand (case-insensitive) - returns ALL matching results.
+    Search products by name or brand (case-insensitive).   # OXFIX_V1
+    Returns name/brand/category PLUS the latest batch's prices and source,
+    so the purchase form can auto-fill. Category filters are case-insensitive
+    and no longer drop products whose category is NULL.
     """
     conn = get_connection()
     cursor = conn.cursor()
     try:
         query = """
-            SELECT DISTINCT p.name, p.brand, p.category
+            SELECT p.id, p.name, COALESCE(p.brand, ''), COALESCE(p.category, ''),
+                   lb.cost_price, lb.selling_price, lb.discount, lb.source
             FROM products p
-            WHERE (p.name ILIKE %s OR p.brand ILIKE %s)
+            LEFT JOIN LATERAL (
+                SELECT pb.cost_price, pb.selling_price,
+                       COALESCE(pb.discount, 0) AS discount,
+                       COALESCE(pb.source, '') AS source,
+                       pb.date AS bdate
+                FROM purchase_batches pb
+                WHERE pb.product_id = p.id
+                ORDER BY pb.date DESC, pb.id DESC
+                LIMIT 1
+            ) lb ON TRUE
+            WHERE (p.name ILIKE %s OR COALESCE(p.brand, '') ILIKE %s)
             AND NOT EXISTS (
                 SELECT 1 FROM deleted_products dp
                 WHERE dp.product_id = p.id
@@ -1011,20 +1027,38 @@ def search_products_by_name_or_brand(keyword, category=None, exclude_category=No
         """
         params = [f'%{keyword}%', f'%{keyword}%']
         if category:
-            query += " AND p.category = %s"
+            query += " AND LOWER(COALESCE(p.category, '')) = LOWER(%s)"
             params.append(category)
         if exclude_category:
-            query += " AND p.category != %s"
+            query += " AND LOWER(COALESCE(p.category, '')) != LOWER(%s)"
             params.append(exclude_category)
-        query += " ORDER BY p.name ASC"
+        query += " ORDER BY LOWER(p.name) ASC, lb.bdate DESC NULLS LAST LIMIT 100"
         cursor.execute(query, params)
-        rows = cursor.fetchall()
-        return [
-            {"name": r[0], "brand": r[1] or "", "category": r[2] or ""}
-            for r in rows
-        ]
+
+        seen = set()
+        out = []
+        for r in cursor.fetchall():
+            key = ((r[1] or '').lower(), (r[2] or '').lower())
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({
+                "product_id":    r[0],
+                "name":          r[1],
+                "brand":         r[2] or "",
+                "category":      r[3] or "",
+                "cost_price":    float(r[4] or 0),
+                "selling_price": float(r[5] or 0),
+                "discount":      float(r[6] or 0),
+                "source":        r[7] or "",
+            })
+        return out
     except Exception as e:
         print(f"Error searching products by name/brand: {str(e)}")
+        try:
+            conn.rollback()
+        except Exception:
+            pass
         return []
     finally:
         conn.close()

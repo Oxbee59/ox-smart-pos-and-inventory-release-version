@@ -26,7 +26,7 @@
 //     whenever you want users to be offered an update.
 // ============================================================
 
-const CACHE_NAME = 'oxsmart-v10.2.0';
+const CACHE_NAME = 'oxsmart-v10.2.1';
 
 const PRECACHE_ASSETS = [
   '/static/css/style.css',

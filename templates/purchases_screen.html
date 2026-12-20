@@ -2,12 +2,18 @@
 {% block title %}Screen Purchases · OX Smart POS{% endblock %}
 
 {% block content %}
+{# KIND decides everything that differs between the Accessories and the Screens page #}
+{% set KIND = 'scr' %}
 {% set CURRENCY = settings.currency_symbol if settings else '₵' %}
-{% set SCR_LABEL = app_settings.screen_label if app_settings and app_settings.screen_label else 'Screens' %}
+{% if KIND == 'scr' %}
+{% set LABEL = app_settings.screen_label if app_settings and app_settings.screen_label else 'Screens' %}
+{% else %}
+{% set LABEL = app_settings.accessory_label if app_settings and app_settings.accessory_label else 'Accessories' %}
+{% endif %}
 
 <style>
 /* ============================================================
-   PURCHASES (Screens) — uses the OX theme variables from style.css
+   PURCHASES — uses the OX theme variables from style.css
    ============================================================ */
 .pu-page { max-width: 84rem; margin: 0 auto; }
 .pu-page .hidden, .pu-modal.hidden { display: none !important; }
@@ -32,8 +38,9 @@
 .pu-top h1 { font-family: inherit !important; font-size: 1.35rem; font-weight: 800; letter-spacing: -.3px; display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
 .pu-top h1 i { color: var(--accent); }
 .pu-top p { font-size: .8rem; color: var(--text-light); margin-top: .15rem; }
-.pu-chip { font-size: .68rem; font-weight: 800; padding: .15rem .65rem; border-radius: 999px; background: rgba(139,92,246,.16); color: #7c3aed; }
-body.dark-theme .pu-chip { color: #c4b5fd; }
+.pu-chip { font-size: .68rem; font-weight: 800; padding: .15rem .65rem; border-radius: 999px; background: rgba(34,197,94,.16); color: #16a34a; }
+.pu-chip.purple { background: rgba(139,92,246,.16); color: #7c3aed; }
+body.dark-theme .pu-chip { color: #86efac; } body.dark-theme .pu-chip.purple { color: #c4b5fd; }
 .pu-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 
 /* ---------- KPI summary ---------- */
@@ -57,14 +64,21 @@ body.dark-theme .pu-chip { color: #c4b5fd; }
 .pu-field { position: relative; min-width: 0; }
 .pu-field label, .pu-lbl { display: block; font-size: .7rem; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: .3rem; }
 .pu-readonly { background: var(--hover-bg) !important; color: var(--text-light) !important; cursor: not-allowed !important; }
-.pu-sugg { position: absolute; top: 100%; left: 0; right: 0; z-index: 40; margin-top: 4px; max-height: 240px; overflow-y: auto; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: .8rem; box-shadow: 0 14px 34px rgba(15,23,42,.22); }
-.pu-sugg-item { padding: .5rem .8rem; cursor: pointer; border-bottom: 1px solid var(--border-color); font-size: .85rem; color: var(--text-primary); }
-.pu-sugg-item:last-child { border-bottom: 0; }
-.pu-sugg-item:hover { background: var(--hover-bg); }
-.pu-sugg-item small { display: block; font-size: .72rem; color: var(--text-light); }
 .pu-formfoot { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; align-items: center; }
 .pu-editnote { font-size: .78rem; font-weight: 700; color: #b45309; }
 body.dark-theme .pu-editnote { color: #fcd34d; }
+.pu-prefill { font-size: .76rem; font-weight: 700; color: #0e7490; background: rgba(6,182,212,.12); border-radius: .6rem; padding: .3rem .7rem; }
+body.dark-theme .pu-prefill { color: #67e8f9; }
+
+/* ---------- floating suggestions (portal on <body>, immune to clipping) ---------- */
+#puSuggest { position: fixed; z-index: 2147483000; max-height: 260px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--bg-card, #fff); color: var(--text-primary, #0f1b3d); border: 1px solid var(--border-color, #e3e8f4); border-radius: .8rem; box-shadow: 0 14px 34px rgba(15,23,42,.28); }
+#puSuggest.hidden { display: none; }
+.pu-sugg-item { padding: .55rem .8rem; cursor: pointer; border-bottom: 1px solid var(--border-color, #e3e8f4); font-size: .88rem; touch-action: manipulation; }
+.pu-sugg-item:last-child { border-bottom: 0; }
+.pu-sugg-item:hover, .pu-sugg-item.active { background: var(--hover-bg, #f3f6fd); }
+.pu-sugg-item b { font-weight: 800; }
+.pu-sugg-item small { display: block; font-size: .72rem; color: var(--text-light, #64748b); margin-top: 1px; }
+.pu-sugg-empty { padding: .6rem .8rem; font-size: .8rem; color: var(--text-light, #64748b); }
 
 /* ---------- filters ---------- */
 .pu-filter { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; }
@@ -153,15 +167,15 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
 
     <!-- Offline banner -->
     <div id="offlineBanner" class="alert alert-danger hidden">
-        {{ t("purchases.offline.banner_scr") }}
+        {{ t("purchases.offline.banner_" ~ KIND) }}
     </div>
 
     <!-- ===== HEADER ===== -->
-    <div class="ox-panel tone-blue">
+    <div class="ox-panel {{ 'tone-blue' if KIND == 'scr' else 'tone-violet' }}">
         <div class="pu-top">
             <div>
-                <h1><i class="fas fa-mobile-alt"></i> Purchases <span class="pu-chip">{{ SCR_LABEL }}</span></h1>
-                <p>Add screen stock, track batches and review every change.</p>
+                <h1><i class="fas {{ 'fa-mobile-alt' if KIND == 'scr' else 'fa-cart-plus' }}"></i> Purchases <span class="pu-chip {{ 'purple' if KIND == 'scr' }}">{{ LABEL }}</span></h1>
+                <p>{{ 'Add screen stock, track batches and review every change.' if KIND == 'scr' else 'Add stock, track batches and review every change.' }}</p>
             </div>
             <div class="pu-actions">
                 <button id="viewPendingBtn" class="pu-btn amber" type="button">
@@ -194,30 +208,35 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
     </div>
 
     <!-- ===== ADD / EDIT FORM ===== -->
-    <div id="purchaseFormPanel" class="ox-panel tone-violet pu-form-panel">
+    <div id="purchaseFormPanel" class="ox-panel {{ 'tone-violet' if KIND == 'scr' else 'tone-green' }} pu-form-panel">
         <div class="ox-panel-head">
             <div class="ox-panel-title">
-                <i class="fas fa-plus-circle"></i> <span id="formTitle">{{ t("purchases.form.add_scr") }}</span>
-                <span class="pu-chip">{{ SCR_LABEL }} only</span>
+                <i class="fas fa-plus-circle"></i> <span id="formTitle">{{ t("purchases.form.add_" ~ KIND) }}</span>
+                {% if KIND == 'scr' %}<span class="pu-chip purple">{{ LABEL }} only</span>{% endif %}
             </div>
             <span id="editNote" class="pu-editnote hidden">Editing batch — changes are saved to this batch.</span>
         </div>
         <div class="pu-grid">
             <div class="pu-field">
                 <label for="name">{{ t("purchases.form.name") }}</label>
-                <input type="text" id="name" autocomplete="off" placeholder="Screen name">
-                <div id="nameSuggestions" class="pu-sugg hidden"></div>
+                <input type="text" id="name" autocomplete="off" autocapitalize="words" enterkeyhint="next">
             </div>
             <div class="pu-field">
                 <label for="brand">{{ t("purchases.form.brand") }}</label>
-                <input type="text" id="brand" autocomplete="off">
-                <div id="brandSuggestions" class="pu-sugg hidden"></div>
+                <input type="text" id="brand" autocomplete="off" autocapitalize="words" enterkeyhint="next">
             </div>
             <div class="pu-field">
+                {% if KIND == 'scr' %}
                 <label for="category_display">Category</label>
-                <input type="text" id="category_display" readonly tabindex="-1" data-cat-display="screen"
-                       value="{{ SCR_LABEL }}" class="pu-readonly">
+                <input type="text" id="category_display" readonly tabindex="-1" value="{{ LABEL }}" class="pu-readonly">
                 <input type="hidden" id="category" value="Screen">
+                {% else %}
+                <label for="category">Category</label>
+                <input type="text" id="category" autocomplete="off"
+                       data-default-label="{{ LABEL }}"
+                       data-raw-category="Accessory"
+                       value="{{ LABEL }}">
+                {% endif %}
             </div>
             <div class="pu-field">
                 <label for="quantity">{{ t("purchases.form.qty") }}</label>
@@ -238,12 +257,12 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
             <div class="pu-field">
                 <label for="source">{{ t("purchases.form.source") }}</label>
                 <input type="text" id="source" placeholder="e.g. Supplier, Wholesaler" autocomplete="off">
-                <div id="sourceSuggestions" class="pu-sugg hidden"></div>
             </div>
         </div>
         <div class="pu-formfoot">
-            <button id="submitBtn" class="pu-btn" type="button">{{ t("purchases.form.add_scr") }}</button>
+            <button id="submitBtn" class="pu-btn {{ '' if KIND == 'scr' else 'green' }}" type="button">{{ t("purchases.form.add_" ~ KIND) }}</button>
             <button id="cancelBtn" class="pu-btn ghost hidden" type="button">{{ t("purchases.form.cancel") }}</button>
+            <span id="prefillNote" class="pu-prefill hidden"></span>
         </div>
     </div>
 
@@ -340,7 +359,7 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
                     <button id="applyAdvancedSearch" class="pu-btn blue block" type="button">🔍 Apply</button>
                 </div>
             </div>
-            <div class="pu-hint">Use “All words” to match several terms at once, e.g. “samsung screen” finds items containing both.</div>
+            <div class="pu-hint">Use “All words” to match several terms at once, e.g. “{{ 'samsung screen' if KIND == 'scr' else 'samsung charger' }}” finds items containing both.</div>
         </div>
     </div>
 
@@ -350,7 +369,7 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
             <div class="ox-panel-title"><i class="fas fa-boxes"></i> Purchase batches <span id="listCount" class="pu-chip" style="background:rgba(245,158,11,.18);color:#b45309;"></span></div>
         </div>
         <div id="purchasesList" class="pu-list">
-            <div class="pu-state"><div class="loading-spinner"></div>Loading screen purchases…</div>
+            <div class="pu-state"><div class="loading-spinner"></div>Loading purchases…</div>
         </div>
     </div>
 
@@ -432,19 +451,17 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
 </div>
 
 <script>
-    // ---------- Constants & i18n ----------
+    // ---------- Constants (everything that differs between the two pages) ----------
+    const SCREEN = ('{{ KIND }}' === 'scr');
     const CUR = '{{ CURRENCY|e }}';
     const PAGE_SIZE = 30;
-    const T = {
-        form_name:     '{{ t("purchases.form.name")|e }}',
-        form_brand:    '{{ t("purchases.form.brand")|e }}',
-        form_category: '{{ t("purchases.form.category")|e }}',
-        form_cost:     '{{ t("purchases.form.cost")|e }}',
-        form_discount: '{{ t("purchases.form.discount")|e }}',
-        form_selling:  '{{ t("purchases.form.selling")|e }}',
-        form_source:   '{{ t("purchases.form.source")|e }}',
-    };
-    function tt(k, fb) { const v = T[k]; return (v && v.length && v !== k) ? v : (fb || k); }
+    const RAW_CATEGORY = SCREEN ? 'Screen' : 'Accessory';
+    const NOUN = SCREEN ? 'screen' : 'accessory';
+    const LIST_URL = SCREEN ? '/api/purchases?category=Screen' : '/api/purchases?exclude_category=Screen';
+    const SUG_FILTER = SCREEN ? '&category=Screen' : '&exclude_category=Screen';
+    const SUMMARY_STATE_KEY = SCREEN ? 'screen_summary_collapsed' : 'accessory_summary_collapsed';
+    const SORT_KEY = SCREEN ? 'purchases_screen_sort_key' : 'purchases_sort_key';
+    const inThisCategory = c => SCREEN ? (c === 'Screen') : (c !== 'Screen');
 
     // ---------- Helpers ----------
     function $(id) { return document.getElementById(id); }
@@ -458,7 +475,9 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
     }
     function formatDate(s) { if (!s) return ''; const d = new Date(s); return isNaN(d.getTime()) ? String(s) : d.toLocaleString(); }
     function _num(v) { const n = parseFloat(v); return isNaN(n) ? 0 : n; }
+    function norm(s) { return String(s || '').trim().toLowerCase(); }
     function lowThreshold() { return parseInt(document.documentElement.getAttribute('data-low-stock'), 10) || 10; }
+    function catLabels() { const c = window.CAT_LABELS || {}; return SCREEN ? { pl: c.sl || 'Screens', sg: c.slSing || 'Screen' } : { pl: c.al || 'Accessories', sg: c.alSing || 'Accessory' }; }
 
     // Real sold count (from sales_items via API); falls back to qty - remaining for old cache rows.
     function getRealSold(p) {
@@ -496,8 +515,6 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
     let pendingUpdateBatchId = null;
     let pendingCreatePayload = null;
     let pendingCreateBatchId = null;
-    const SUMMARY_STATE_KEY = 'screen_summary_collapsed';
-    const SORT_KEY = 'purchases_screen_sort_key';
     let summaryCollapsed = false;
 
     // ---------- Force refresh / clear ----------
@@ -521,7 +538,7 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
     function clearAllLocalData() {
         if (!confirm('⚠️⚠️⚠️ WARNING: This will delete ALL locally stored data including:\n\n- Cached products\n- Cached purchases\n- Pending sales\n- Pending purchases\n- Pending deletions\n\nAre you sure you want to continue?')) return;
         try {
-            const keep = ['ox_user', 'pin_unlocked', 'app_version', 'screen_summary_collapsed'];
+            const keep = ['ox_user', 'pin_unlocked', 'app_version', SUMMARY_STATE_KEY, SORT_KEY];
             Object.keys(localStorage).forEach(k => { if (!keep.includes(k)) localStorage.removeItem(k); });
             const done = () => { alert('✅ All local data cleared. Refreshing page...'); location.reload(); };
             if (typeof db !== 'undefined' && db) db.delete().catch(e => console.warn('Error deleting Dexie:', e)).then(done);
@@ -537,7 +554,7 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
     // ---------- Loading state ----------
     function showLoadingState() {
         const list = $('purchasesList');
-        if (list) list.innerHTML = '<div class="pu-state"><div class="loading-spinner"></div>Loading screen purchases…</div>';
+        if (list) list.innerHTML = '<div class="pu-state"><div class="loading-spinner"></div>Loading purchases…</div>';
         const s = $('summaryContent');
         if (s) s.innerHTML = '<div class="pu-state" style="padding:1rem 0;"><span class="loading-spinner-sm"></span> Loading summary…</div>';
     }
@@ -664,7 +681,7 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
                             </div>
                             <h4 style="margin:0;">${escapeHtml(d.name)} (${escapeHtml(d.brand)})</h4>
                             <div class="pu-sub">Qty ${escapeHtml(d.quantity)} · Cost ${formatMoney(d.cost_price)} · Selling ${formatMoney(d.selling_price)}${d.discount ? ' · Discount ' + formatMoney(d.discount) : ''}</div>
-                            <div class="pu-sub">Category: ${escapeHtml(d.category || 'Screen')} · Source: ${escapeHtml(d.source || 'Unknown')}</div>
+                            <div class="pu-sub">Category: ${escapeHtml(d.category || RAW_CATEGORY)} · Source: ${escapeHtml(d.source || 'Unknown')}</div>
                         </div>
                         <div class="pu-actions" style="align-self:flex-start;">
                             <button onclick="syncPendingItem(${i})" class="pu-btn green sm" type="button">🔄 Sync</button>
@@ -791,7 +808,8 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
             quantity: 'Quantity', remaining_quantity: 'Remaining', remaining: 'Remaining',
             claimed_quantity: 'Claimed', claimed: 'Claimed', cost_price: 'Cost price',
             selling_price: 'Selling price', discount: 'Discount', date: 'Date', source: 'Source',
-            name: 'Name', brand: 'Brand', category: 'Category', original_date: 'Original date'
+            name: 'Name', brand: 'Brand', category: 'Category', original_date: 'Original date',
+            product_name: 'Name'
         };
         const entries = Object.entries(changes);
         if (entries.length === 0) return '<li style="list-style:none;font-style:italic;">No field-level changes recorded.</li>';
@@ -839,6 +857,7 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
             else if (a === 'updated_from_excel') list = ['excel_update'];
             else if (a === 'added_from_import') list = ['import_add'];
             else if (a === 'updated_from_import') list = ['import_update'];
+            else if (a.indexOf('updated') === 0 || a === 'price_changed' || a === 'identity_changed') list = ['page_update'];
         }
         return list;
     }
@@ -971,14 +990,13 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
         // 1. API first whenever online (a forced refresh also goes to the server)
         if (navigator.onLine) {
             try {
-                const res = await fetch('/api/purchases?category=Screen');
+                const res = await fetch(LIST_URL);
                 if (res.ok) {
                     const apiPurchases = await res.json();
                     if (Array.isArray(apiPurchases)) {
                         purchases = apiPurchases.map(mapApiPurchase);
                         if (apiPurchases.length) await storePurchasesInDexie(apiPurchases);
                         apiSuccess = true;
-                        console.log('📦 Loaded screen purchases from API:', purchases.length);
                     }
                 }
             } catch (e) { console.warn('API failed, using Dexie fallback'); }
@@ -993,12 +1011,12 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
                 const productMap = {};
                 products.forEach(p => productMap[p.id] = p);
                 purchases = batches
-                    .filter(b => (productMap[b.product_id]?.category || '') === 'Screen')
+                    .filter(b => inThisCategory((productMap[b.product_id] && productMap[b.product_id].category) || ''))
                     .map(b => ({
                         batch_id: b.id,
-                        name: productMap[b.product_id]?.name || 'Unknown',
-                        brand: productMap[b.product_id]?.brand || '',
-                        category: productMap[b.product_id]?.category || 'Screen',
+                        name: (productMap[b.product_id] && productMap[b.product_id].name) || 'Unknown',
+                        brand: (productMap[b.product_id] && productMap[b.product_id].brand) || '',
+                        category: (productMap[b.product_id] && productMap[b.product_id].category) || (SCREEN ? 'Screen' : ''),
                         quantity: b.quantity, remaining_quantity: b.remaining_quantity,
                         cost_price: b.cost_price, discount: b.discount || 0, selling_price: b.selling_price,
                         total_cost: b.cost_price * b.quantity - (b.discount || 0),
@@ -1010,18 +1028,17 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
                         original_selling_price: b.original_selling_price || b.selling_price,
                         sold_quantity: (typeof b.sold_quantity === 'number') ? b.sold_quantity : null
                     }));
-                console.log('📦 Loaded screen purchases from Dexie:', purchases.length);
             } catch (e) { console.warn('Dexie read failed:', e); }
         }
 
-        // 3. Render (keep any active search applied)
+        // 3. Render (keep any active search / filters applied)
         currentPurchases = purchases;
         currentFilteredData = purchases;
         if (purchases.length > 0) {
             if ($('searchInput').value.trim()) applyAdvancedSearch(); else renderList(purchases);
             setTimeout(() => { checkForBatchEdit(); checkForShowHistory(); }, 300);
         } else {
-            $('purchasesList').innerHTML = '<div class="pu-state"><p style="font-size:2rem;">📱</p>No screen purchases yet. Add your first one above.</div>';
+            $('purchasesList').innerHTML = '<div class="pu-state"><p style="font-size:2rem;">' + (SCREEN ? '📱' : '📦') + '</p>No ' + NOUN + ' purchases yet. Add your first one above.</div>';
             $('listCount').textContent = '';
             updateSummary([]);
         }
@@ -1037,7 +1054,7 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
                 const productId = p.product_id || p.batch_id;
                 if (!productMap[productId]) {
                     productMap[productId] = {
-                        id: productId, name: p.name, brand: p.brand, category: p.category || 'Screen',
+                        id: productId, name: p.name, brand: p.brand, category: p.category || (SCREEN ? 'Screen' : ''),
                         cost_price: p.cost_price, selling_price: p.selling_price,
                         stock: p.quantity, discount: p.discount || 0
                     };
@@ -1117,7 +1134,7 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
                 <div style="min-width:0;">
                     <h3>${escapeHtml(p.name)} <small>(${escapeHtml(p.brand)})</small></h3>
                     <div class="pu-tags">
-                        <span class="pu-tag t-purple">${escapeHtml(p.category || 'Screen')}</span>
+                        <span class="pu-tag ${SCREEN ? 't-purple' : ''}">${escapeHtml(p.category || RAW_CATEGORY)}</span>
                         ${stateTag}
                         ${claimedQty > 0 ? `<span class="pu-tag t-red">⚠️ ${claimedQty} claimed (${formatMoney(claimedCost)})</span>` : ''}
                         ${soldQty > 0 ? `<span class="pu-tag t-blue">📊 ${soldQty} sold</span>` : ''}
@@ -1165,7 +1182,7 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
         const countEl = $('listCount');
 
         if (!purchases || purchases.length === 0) {
-            container.innerHTML = '<div class="pu-state"><p style="font-size:2rem;">🔎</p>No screen purchases match. Try clearing the search or filters.</div>';
+            container.innerHTML = '<div class="pu-state"><p style="font-size:2rem;">🔎</p>No ' + NOUN + ' purchases match. Try clearing the search or filters.</div>';
             countEl.textContent = '0';
             updateSummary([]);
             return;
@@ -1236,12 +1253,31 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
         } catch (e) { console.error('Error saving pending purchase:', e); }
     }
 
+    // ---------- Category field helpers ----------
+    function currentCategoryValue() {
+        if (SCREEN) return 'Screen';
+        const el = $('category');
+        if (!el) return 'Accessory';
+        const v = (el.value || '').trim();
+        const def = el.getAttribute('data-default-label') || '';
+        const raw = el.getAttribute('data-raw-category') || 'Accessory';
+        return (!v || v === def) ? raw : v;
+    }
+    function setCategoryField(category) {
+        if (SCREEN) { $('category').value = 'Screen'; return; }
+        const el = $('category');
+        const def = el.getAttribute('data-default-label') || 'Accessories';
+        const raw = el.getAttribute('data-raw-category') || 'Accessory';
+        const cat = category || raw;
+        el.value = (cat === raw) ? def : cat;
+    }
+
     // ---------- Submit ----------
     async function submitPurchase() {
         const payload = {
             name: $('name').value.trim(),
             brand: $('brand').value.trim(),
-            category: ($('category').value || '').trim() || 'Screen',
+            category: currentCategoryValue(),
             quantity: parseInt($('quantity').value, 10),
             cost_price: parseFloat($('cost_price').value),
             discount: parseFloat($('discount').value) || 0,
@@ -1276,8 +1312,10 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
                 const costChanged = Math.abs(purchase.cost_price - payload.cost_price) > 0.001;
                 const sellingChanged = Math.abs(purchase.selling_price - payload.selling_price) > 0.001;
                 const discountChanged = Math.abs((purchase.discount || 0) - payload.discount) > 0.001;
-                const identityChanged = purchase.name !== payload.name || purchase.brand !== payload.brand || purchase.category !== payload.category;
+                const identityChanged = purchase.name !== payload.name || purchase.brand !== payload.brand || (purchase.category || RAW_CATEGORY) !== payload.category;
 
+                // Price / identity changed -> ask: update this batch or start a new one.
+                // Only quantity / source changed -> plain in-place update, no question.
                 if (costChanged || sellingChanged || discountChanged || identityChanged) {
                     pendingUpdatePayload = payload;
                     pendingUpdateBatchId = editBatchId;
@@ -1286,7 +1324,6 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
                 }
             }
         }
-        // In edit mode default to an in-place update; only the modal can choose 'create'.
         await doSubmitPurchase(payload, editMode ? 'update' : 'add', editBatchId);
     }
 
@@ -1317,7 +1354,7 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
                         if (!product) {
                             const newProductId = 'prod_' + Date.now();
                             await db.products.add({
-                                id: newProductId, name: payload.name, brand: payload.brand, category: 'Screen',
+                                id: newProductId, name: payload.name, brand: payload.brand, category: payload.category,
                                 cost_price: payload.cost_price, selling_price: payload.selling_price,
                                 stock: payload.quantity, discount: payload.discount
                             });
@@ -1357,7 +1394,7 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
 
                     if (navigator.onLine) await pushPending();
 
-                    alert('Screen purchase saved locally' + (navigator.onLine ? ' and synced.' : '. Will sync when online.'));
+                    alert(catLabels().sg + ' purchase saved locally' + (navigator.onLine ? ' and synced.' : '. Will sync when online.'));
                     resetForm();
                     loadPurchases(true);
                     updatePendingBadge();
@@ -1384,16 +1421,16 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
                 }
                 const data = await res.json();
                 if (data.success) {
-                    alert(editMode ? '✅ Screen purchase updated!' : '✅ Screen purchase added!');
+                    alert(editMode ? '✅ ' + catLabels().sg + ' purchase updated!' : '✅ ' + catLabels().sg + ' purchase added!');
                     resetForm();
                     loadPurchases(true);
                 } else alert('Error: ' + data.error);
             } catch (error) {
-                console.warn('Network error, saving screen purchase offline:', error);
+                console.warn('Network error, saving purchase offline:', error);
                 if (batchId && /^\d+$/.test(String(batchId))) payload.batch_id = parseInt(batchId, 10);
                 const queuedOp = (actionType === 'add' && !batchId) ? 'add' : 'update';
                 await savePendingPurchase(payload, queuedOp, batchId);
-                alert('⚠️ You are offline. Screen purchase saved locally and will be synced later.');
+                alert('⚠️ You are offline. Purchase saved locally and will be synced later.');
                 resetForm();
                 loadPurchases();
             }
@@ -1452,13 +1489,27 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
     }
 
     // ---------- Edit / Reset ----------
+    function setFormMode(editing, batchId, soldQty) {
+        const L = catLabels();
+        $('formTitle').innerHTML = editing
+            ? `Update ${escapeHtml(L.sg)} purchase · batch #${batchId}` + (soldQty > 0 ? ` <span class="pu-tag t-blue" style="margin-left:.4rem;">📊 ${soldQty} sold</span>` : '')
+            : `Add ${escapeHtml(L.pl)} purchase`;
+        $('submitBtn').innerHTML = editing ? `✏️ Update ${escapeHtml(L.sg)} purchase` : `➕ Add ${escapeHtml(L.sg)} purchase`;
+        $('submitBtn').classList.toggle('amber', editing);
+        if (!SCREEN) $('submitBtn').classList.toggle('green', !editing);
+        $('cancelBtn').classList.toggle('hidden', !editing);
+        $('editNote').classList.toggle('hidden', !editing);
+        $('purchaseFormPanel').classList.toggle('editing', editing);
+    }
+
     function editPurchase(batchId) {
         const purchase = currentPurchases.find(p => p.batch_id === batchId);
         if (!purchase) { alert('❌ Batch #' + batchId + ' not found. It may have been deleted.'); return; }
-        const soldQty = getRealSold(purchase);
+        hideSuggest();
+        hidePrefillNote();
         $('name').value = purchase.name || '';
         $('brand').value = purchase.brand || '';
-        $('category').value = purchase.category || 'Screen';
+        setCategoryField(purchase.category);
         $('quantity').value = purchase.quantity || '';
         $('cost_price').value = purchase.cost_price || '';
         $('discount').value = purchase.discount || 0;
@@ -1467,31 +1518,18 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
 
         editMode = true;
         editBatchId = batchId;
-
-        $('formTitle').innerHTML = `Update ${escapeHtml(window.CAT_LABELS.slSing)} purchase · batch #${batchId}` +
-            (soldQty > 0 ? ` <span class="pu-tag t-blue" style="margin-left:.4rem;">📊 ${soldQty} sold</span>` : '');
-        $('submitBtn').innerHTML = `✏️ Update ${escapeHtml(window.CAT_LABELS.slSing)} purchase`;
-        $('submitBtn').classList.add('amber');
-        $('cancelBtn').classList.remove('hidden');
-        $('editNote').classList.remove('hidden');
-
-        const panel = $('purchaseFormPanel');
-        panel.classList.add('editing');
-        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setFormMode(true, batchId, getRealSold(purchase));
+        $('purchaseFormPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function resetForm() {
         ['name', 'brand', 'quantity', 'cost_price', 'discount', 'selling_price', 'source'].forEach(id => $(id).value = '');
-        $('category').value = 'Screen';
+        setCategoryField(null);
         editMode = false;
         editBatchId = null;
-        $('formTitle').innerHTML = `Add ${escapeHtml(window.CAT_LABELS.sl)} purchase`;
-        $('submitBtn').innerHTML = `➕ Add ${escapeHtml(window.CAT_LABELS.slSing)} purchase`;
-        $('submitBtn').classList.remove('amber');
-        $('cancelBtn').classList.add('hidden');
-        $('editNote').classList.add('hidden');
-        $('purchaseFormPanel').classList.remove('editing');
-        ['nameSuggestions', 'brandSuggestions', 'sourceSuggestions'].forEach(id => $(id).classList.add('hidden'));
+        setFormMode(false);
+        hideSuggest();
+        hidePrefillNote();
         if (window.history && window.history.replaceState && window.location.search) {
             window.history.replaceState({}, '', window.location.pathname);
         }
@@ -1587,7 +1625,7 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'Screen_Purchases_' + new Date().toISOString().slice(0, 19) + '.pdf';
+            a.download = (SCREEN ? 'Screen_Purchases_' : 'Purchases_Accessories_') + new Date().toISOString().slice(0, 19) + '.pdf';
             document.body.appendChild(a); a.click(); a.remove();
             window.URL.revokeObjectURL(url);
         } catch (err) {
@@ -1596,62 +1634,280 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
         } finally { btn.disabled = false; }
     }
 
-    // ---------- Suggestions ----------
-    let nameTimeout, brandTimeout, sourceTimeout;
+    // =====================================================================
+    //  TYPE-AHEAD + AUTOFILL
+    //  - one floating list appended to <body> (never clipped by a panel,
+    //    a scroll box or the offline shell, and always above everything)
+    //  - suggestions = server results + what is already loaded on the page,
+    //    so it still works when the server returns nothing or you are offline
+    //  - picking a product fills name, brand, category and, for a new
+    //    purchase, the cost / selling price and source of its latest batch
+    // =====================================================================
+    const SUG_FIELDS = SCREEN ? ['name', 'brand', 'source'] : ['name', 'brand', 'category', 'source'];
+    let sugEl = null, sugFor = null, sugItems = [], sugActive = -1, sugSeq = 0, sugTimer = null, sugAbort = null;
 
-    function showBox(boxId, html) {
-        const box = $(boxId);
-        if (!html) { box.classList.add('hidden'); return; }
-        box.innerHTML = html;
-        box.classList.remove('hidden');
+    function ensureSuggestEl() {
+        if (sugEl) return sugEl;
+        sugEl = document.createElement('div');
+        sugEl.id = 'puSuggest';
+        sugEl.className = 'hidden';
+        sugEl.setAttribute('role', 'listbox');
+        // keep the keyboard / focus on the input while tapping a row
+        sugEl.addEventListener('mousedown', e => e.preventDefault());
+        sugEl.addEventListener('click', function (e) {
+            const row = e.target.closest('.pu-sugg-item');
+            if (row) pickSuggestion(parseInt(row.dataset.i, 10));
+        });
+        document.body.appendChild(sugEl);
+        return sugEl;
     }
 
-    async function fetchProductSuggestions(inputId, boxId) {
-        const q = $(inputId).value.trim();
-        if (!navigator.onLine || !q) { showBox(boxId, ''); return; }
-        try {
-            const res = await fetch('/api/purchases/suggestions/product?q=' + encodeURIComponent(q) + '&category=Screen');
-            if (!res.ok) throw new Error();
-            const list = await res.json();
-            showBox(boxId, (list && list.length) ? list.map(s => `
-                <div class="pu-sugg-item" data-kind="product" data-name="${escapeHtml(s.name)}" data-brand="${escapeHtml(s.brand)}" data-category="${escapeHtml(s.category)}">
-                    ${escapeHtml(s.name)}
-                    <small>${escapeHtml(s.brand)}${s.category ? ' · ' + escapeHtml(s.category) : ''}</small>
-                </div>`).join('') : '');
-        } catch (e) { showBox(boxId, ''); }
-    }
-    async function fetchSourceSuggestions() {
-        const q = $('source').value.trim();
-        if (!navigator.onLine || !q) { showBox('sourceSuggestions', ''); return; }
-        try {
-            const res = await fetch('/api/purchases/suggestions/source?q=' + encodeURIComponent(q));
-            if (!res.ok) throw new Error();
-            const list = await res.json();
-            showBox('sourceSuggestions', (list && list.length) ? list.map(s =>
-                `<div class="pu-sugg-item" data-kind="source" data-value="${escapeHtml(s.source)}">${escapeHtml(s.source)}</div>`).join('') : '');
-        } catch (e) { showBox('sourceSuggestions', ''); }
+    function placeSuggest() {
+        if (!sugEl || !sugFor || sugEl.classList.contains('hidden')) return;
+        const input = $(sugFor); if (!input) return;
+        const r = input.getBoundingClientRect();
+        const vv = window.visualViewport;
+        const vTop = vv ? vv.offsetTop : 0;
+        const vBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+        const want = Math.min(260, sugEl.scrollHeight + 2);
+        const below = vBottom - r.bottom - 8;
+        const above = r.top - vTop - 8;
+        const openUp = below < Math.min(want, 160) && above > below;
+        const maxH = Math.max(120, Math.min(260, openUp ? above : below));
+        sugEl.style.maxHeight = maxH + 'px';
+        const w = Math.max(r.width, 220);
+        const left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - w - 8));
+        sugEl.style.left = left + 'px';
+        sugEl.style.width = w + 'px';
+        if (openUp) { sugEl.style.top = 'auto'; sugEl.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
+        else { sugEl.style.bottom = 'auto'; sugEl.style.top = (r.bottom + 4) + 'px'; }
     }
 
-    function onSuggestionPick(e) {
-        const item = e.target.closest('.pu-sugg-item');
-        if (!item) return;
-        const d = item.dataset;
-        if (d.kind === 'product') {
-            $('name').value = d.name || '';
-            $('brand').value = d.brand || '';
-            $('category').value = d.category || 'Screen';
-            $('nameSuggestions').classList.add('hidden');
-            $('brandSuggestions').classList.add('hidden');
-        } else if (d.kind === 'source') {
-            $('source').value = d.value || '';
-            $('sourceSuggestions').classList.add('hidden');
+    function hideSuggest() {
+        sugSeq++;
+        clearTimeout(sugTimer);
+        if (sugAbort) { try { sugAbort.abort(); } catch (e) {} sugAbort = null; }
+        if (sugEl) sugEl.classList.add('hidden');
+        sugItems = []; sugActive = -1; sugFor = null;
+    }
+
+    function setActive(i) {
+        sugActive = i;
+        sugEl.querySelectorAll('.pu-sugg-item').forEach((el, idx) => el.classList.toggle('active', idx === i));
+        const el = sugEl.querySelector('.pu-sugg-item.active');
+        if (el) el.scrollIntoView({ block: 'nearest' });
+    }
+
+    function renderSuggest(field, items) {
+        const el = ensureSuggestEl();
+        sugFor = field; sugItems = items; sugActive = -1;
+        if (!items.length) { el.classList.add('hidden'); return; }
+        el.innerHTML = items.map((s, i) => {
+            if (s.kind === 'product') {
+                const price = (s.cost_price != null && s.selling_price != null)
+                    ? ' · cost ' + formatMoney(s.cost_price) + ' / sell ' + formatMoney(s.selling_price) : '';
+                return '<div class="pu-sugg-item" role="option" data-i="' + i + '"><b>' + escapeHtml(s.name) + '</b>' +
+                    '<small>' + escapeHtml(s.brand || '—') + (s.category && !SCREEN ? ' · ' + escapeHtml(s.category) : '') + price + '</small></div>';
+            }
+            return '<div class="pu-sugg-item" role="option" data-i="' + i + '">' + escapeHtml(s.value) + '</div>';
+        }).join('');
+        el.classList.remove('hidden');
+        el.scrollTop = 0;
+        placeSuggest();
+    }
+
+    // ----- data sources -----
+    function latestBatchFor(name, brand) {
+        const n = norm(name), b = norm(brand);
+        let best = null;
+        currentPurchases.forEach(p => {
+            if (norm(p.name) !== n) return;
+            if (b && norm(p.brand) !== b) return;
+            if (!best || new Date(p.date || 0) > new Date(best.date || 0)) best = p;
+        });
+        return best;
+    }
+
+    function localProductSuggestions(q) {
+        const k = norm(q), seen = new Map();
+        currentPurchases.forEach(p => {
+            if (!norm(p.name).includes(k)) return;
+            const key = norm(p.name) + '|' + norm(p.brand);
+            const prev = seen.get(key);
+            if (!prev || new Date(p.date || 0) > new Date(prev._d || 0))
+                seen.set(key, { kind: 'product', name: p.name, brand: p.brand || '', category: p.category || '', cost_price: p.cost_price, selling_price: p.selling_price, _d: p.date });
+        });
+        return Array.from(seen.values());
+    }
+    function localDistinct(prop, q, extraFilter) {
+        const k = norm(q), seen = new Set(), out = [];
+        currentPurchases.forEach(p => {
+            const v = (p[prop] || '').trim();
+            if (!v || seen.has(norm(v))) return;
+            if (k && !norm(v).includes(k)) return;
+            if (extraFilter && !extraFilter(p)) return;
+            seen.add(norm(v)); out.push(v);
+        });
+        return out;
+    }
+
+    async function serverJson(url, signal) {
+        const res = await fetch(url, { signal: signal, credentials: 'same-origin' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        // tolerate both a bare array and {suggestions|items|results: [...]}
+        return Array.isArray(data) ? data : (data.suggestions || data.items || data.results || []);
+    }
+
+    async function collectSuggestions(field, q, signal) {
+        const seq = sugSeq;
+        const online = navigator.onLine;
+        if (field === 'name') {
+            let server = [];
+            if (online) { try { server = await serverJson('/api/purchases/suggestions/product?q=' + encodeURIComponent(q) + SUG_FILTER, signal); } catch (e) { if (e.name === 'AbortError') throw e; } }
+            const out = [], seen = new Set();
+            const add = s => {
+                const key = norm(s.name) + '|' + norm(s.brand);
+                if (!s.name || seen.has(key)) return;
+                seen.add(key);
+                const last = latestBatchFor(s.name, s.brand);
+                out.push({ kind: 'product', name: s.name, brand: s.brand || '', category: s.category || '',
+                           cost_price: last ? last.cost_price : s.cost_price, selling_price: last ? last.selling_price : s.selling_price });
+            };
+            server.forEach(add);
+            localProductSuggestions(q).forEach(add);
+            return out.slice(0, 40);
         }
+        if (field === 'brand') {
+            const nameNow = norm($('name').value);
+            let brands = localDistinct('brand', q, nameNow ? (p => norm(p.name) === nameNow) : null);
+            if (!brands.length) brands = localDistinct('brand', q);
+            if (online) {
+                try {
+                    const server = await serverJson('/api/purchases/suggestions/product?q=' + encodeURIComponent(q) + SUG_FILTER, signal);
+                    server.forEach(s => { if (s.brand && norm(s.brand).includes(norm(q)) && !brands.some(b => norm(b) === norm(s.brand))) brands.push(s.brand); });
+                } catch (e) { if (e.name === 'AbortError') throw e; }
+            }
+            return brands.slice(0, 40).map(v => ({ kind: 'brand', value: v }));
+        }
+        if (field === 'category') {
+            let cats = [];
+            if (online) { try { cats = (await serverJson('/api/purchases/suggestions/category?q=' + encodeURIComponent(q) + SUG_FILTER, signal)).map(s => s.category).filter(Boolean); } catch (e) { if (e.name === 'AbortError') throw e; } }
+            localDistinct('category', q).forEach(c => { if (!cats.some(x => norm(x) === norm(c))) cats.push(c); });
+            return cats.slice(0, 40).map(v => ({ kind: 'category', value: v }));
+        }
+        // source
+        let srcs = [];
+        if (online) { try { srcs = (await serverJson('/api/purchases/suggestions/source?q=' + encodeURIComponent(q), signal)).map(s => s.source).filter(Boolean); } catch (e) { if (e.name === 'AbortError') throw e; } }
+        localDistinct('source', q).forEach(c => { if (!srcs.some(x => norm(x) === norm(c))) srcs.push(c); });
+        return srcs.slice(0, 40).map(v => ({ kind: 'source', value: v }));
+    }
+
+    function queueSuggest(field) {
+        clearTimeout(sugTimer);
+        const q = $(field).value.trim();
+        if (!q) { hideSuggest(); return; }
+        // category starts with the default label (e.g. "Accessories") - don't suggest for it unless edited
+        sugTimer = setTimeout(async function () {
+            const mySeq = ++sugSeq;
+            if (sugAbort) { try { sugAbort.abort(); } catch (e) {} }
+            sugAbort = ('AbortController' in window) ? new AbortController() : null;
+            try {
+                const items = await collectSuggestions(field, q, sugAbort ? sugAbort.signal : undefined);
+                if (mySeq !== sugSeq) return;                     // a newer keystroke won
+                if (document.activeElement !== $(field)) return;  // user already left the field
+                renderSuggest(field, items);
+            } catch (e) { /* aborted or failed: keep whatever is shown */ }
+        }, 180);
+    }
+
+    // ----- autofill -----
+    function hidePrefillNote() { const n = $('prefillNote'); if (n) n.classList.add('hidden'); }
+    function showPrefillNote(text) { const n = $('prefillNote'); if (!n) return; n.textContent = text; n.classList.remove('hidden'); }
+
+    function prefillFromLatest(name, brand) {
+        if (editMode) return;                          // never overwrite a batch being edited
+        const last = latestBatchFor(name, brand);
+        if (!last) return;
+        const filled = [];
+        if (!$('cost_price').value && last.cost_price) { $('cost_price').value = last.cost_price; filled.push('cost'); }
+        if (!$('selling_price').value && last.selling_price) { $('selling_price').value = last.selling_price; filled.push('selling'); }
+        if (!$('source').value.trim() && last.source && last.source !== 'Unknown') { $('source').value = last.source; filled.push('source'); }
+        if (filled.length) showPrefillNote('Prefilled ' + filled.join(', ') + ' from batch #' + last.batch_id + ' — check before saving');
+    }
+
+    function pickSuggestion(i) {
+        const s = sugItems[i];
+        if (!s) return;
+        const field = sugFor;
+        if (s.kind === 'product') {
+            $('name').value = s.name || '';
+            $('brand').value = s.brand || '';
+            setCategoryField(s.category);
+            hideSuggest();
+            hidePrefillNote();
+            prefillFromLatest(s.name, s.brand);
+            $('quantity').focus();
+            return;
+        }
+        $(field).value = s.value || '';
+        hideSuggest();
+        if (field === 'brand') {
+            hidePrefillNote();
+            prefillFromLatest($('name').value, s.value);
+            $('quantity').focus();
+        }
+    }
+
+    // typed a full name and left the field: if only one brand is known for it, fill brand + category
+    function autofillOnNameBlur() {
+        if (editMode) return;
+        const n = norm($('name').value);
+        if (!n || $('brand').value.trim()) return;
+        const brands = new Map();
+        currentPurchases.forEach(p => { if (norm(p.name) === n && p.brand) brands.set(norm(p.brand), p); });
+        if (brands.size !== 1) return;
+        const p = Array.from(brands.values())[0];
+        $('brand').value = p.brand;
+        setCategoryField(p.category);
+        hidePrefillNote();
+        prefillFromLatest(p.name, p.brand);
+    }
+
+    function wireSuggest() {
+        SUG_FIELDS.forEach(function (id) {
+            const el = $(id);
+            if (!el) return;
+            el.addEventListener('input', function () { hidePrefillNote(); queueSuggest(id); });
+            el.addEventListener('focus', function () { if (el.value.trim() && id !== 'category') queueSuggest(id); });
+            el.addEventListener('keydown', function (e) {
+                const open = sugEl && !sugEl.classList.contains('hidden') && sugFor === id;
+                if (!open) return;
+                if (e.key === 'ArrowDown') { e.preventDefault(); setActive(Math.min(sugItems.length - 1, sugActive + 1)); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(Math.max(0, sugActive - 1)); }
+                else if (e.key === 'Enter' && sugActive >= 0) { e.preventDefault(); pickSuggestion(sugActive); }
+                else if (e.key === 'Escape') { e.stopPropagation(); hideSuggest(); }
+            });
+        });
+        $('name').addEventListener('blur', function () { setTimeout(autofillOnNameBlur, 150); });
+
+        // tap/click outside closes the list
+        document.addEventListener('pointerdown', function (e) {
+            if (e.target.closest('#puSuggest')) return;
+            if (SUG_FIELDS.indexOf(e.target.id) !== -1) return;
+            hideSuggest();
+        }, true);
+        // keep the list glued to its input
+        window.addEventListener('resize', placeSuggest);
+        document.addEventListener('scroll', placeSuggest, true);
+        if (window.visualViewport) { window.visualViewport.addEventListener('resize', placeSuggest); window.visualViewport.addEventListener('scroll', placeSuggest); }
     }
 
     // ---------- Init ----------
     document.addEventListener('DOMContentLoaded', function () {
         initSummaryToggle();
         wireModals();
+        wireSuggest();
         loadPurchases();
         updatePendingBadge();
 
@@ -1688,17 +1944,6 @@ body.dark-theme .pu-box.blue h4 { color: #93c5fd; } body.dark-theme .pu-box.gree
             applyAdvancedSearch();
         });
         si.addEventListener('keydown', e => { if (e.key === 'Enter') applyAdvancedSearch(); });
-
-        // Suggestions
-        $('name').addEventListener('input', () => { clearTimeout(nameTimeout); nameTimeout = setTimeout(() => fetchProductSuggestions('name', 'nameSuggestions'), 300); });
-        $('brand').addEventListener('input', () => { clearTimeout(brandTimeout); brandTimeout = setTimeout(() => fetchProductSuggestions('brand', 'brandSuggestions'), 300); });
-        $('source').addEventListener('input', () => { clearTimeout(sourceTimeout); sourceTimeout = setTimeout(fetchSourceSuggestions, 300); });
-        ['nameSuggestions', 'brandSuggestions', 'sourceSuggestions'].forEach(id => $(id).addEventListener('click', onSuggestionPick));
-        document.addEventListener('click', function (e) {
-            if (!e.target.closest('#name')) $('nameSuggestions').classList.add('hidden');
-            if (!e.target.closest('#brand')) $('brandSuggestions').classList.add('hidden');
-            if (!e.target.closest('#source')) $('sourceSuggestions').classList.add('hidden');
-        });
     });
 
     window.addEventListener('online', function () { loadPurchases(true); });

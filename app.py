@@ -1689,22 +1689,6 @@ def api_update_purchase(batch_id):
         update_mode = data.get('update_mode', 'auto')
         keep_sold_with_old = data.get('keep_sold_with_old', True)
 
-        new_batch_id = update_product(
-            batch_id=batch_id,
-            name=data['name'],
-            brand=data['brand'],
-            category=data.get('category', 'Accessory'),
-            quantity=int(data['quantity']),
-            cost_price=float(data['cost_price']),
-            discount=float(data.get('discount', 0) or 0),
-            selling_price=float(data['selling_price']),
-            source=data.get('source', 'Unknown'),
-            update_mode=update_mode,
-            keep_sold_with_old=keep_sold_with_old,
-            user_id=session.get('user_id'),
-            username=session.get('username'),
-        )
-
         # Capture OLD values for the notification diff (before edit)
         _old_snapshot = {}
         try:
@@ -1730,6 +1714,22 @@ def api_update_purchase(batch_id):
             _c.close()
         except Exception as _e:
             print(f"[page_update-snap] {_e}")
+
+        new_batch_id = update_product(
+            batch_id=batch_id,
+            name=data['name'],
+            brand=data['brand'],
+            category=data.get('category') or None,
+            quantity=int(data['quantity']),
+            cost_price=float(data['cost_price']),
+            discount=float(data.get('discount', 0) or 0),
+            selling_price=float(data['selling_price']),
+            source=data.get('source', 'Unknown'),
+            update_mode=update_mode,
+            keep_sold_with_old=keep_sold_with_old,
+            user_id=session.get('user_id'),
+            username=session.get('username'),
+        )
 
         # Mark the resulting batch as edited on this page
         try:
@@ -2056,7 +2056,7 @@ def api_add_product():
                 data['update_mode'] = 'update'
                 data['keep_sold_with_old'] = data.get('keep_sold_with_old', True)
                 # category may be missing on /api/products payloads
-                data.setdefault('category', 'Accessory')
+                # OXFIX_V1: category left unset on purpose; update_product keeps the current one
                 data.setdefault('source', 'Unknown')
                 return api_update_purchase(incoming_batch_id)
 
@@ -6441,7 +6441,7 @@ from services.preview_service import (
     get_purchase_rows, get_sales_rows,
     save_purchases, save_sales,
     rows_to_csv,
-    get_product_suggestions,
+    get_product_suggestions as get_preview_product_suggestions,
     PURCHASE_COLUMNS, SALES_COLUMNS,
 )
 
@@ -6562,7 +6562,7 @@ def api_preview_suggestions(category):
     if category not in ('Accessory', 'Screen'):
         return jsonify({'success': False, 'error': 'Invalid category'}), 400
     try:
-        data = get_product_suggestions(category)
+        data = get_preview_product_suggestions(category)
         return jsonify({'success': True, **data})
     except Exception as e:
         import traceback; traceback.print_exc()
@@ -6596,6 +6596,7 @@ _PATH_KEY_MAP = {
     '/api/purchases':               {'cost_price', 'total_cost', 'discount', 'sold_quantity'},
     '/api/analytics/summary':       {'profit'},
     '/api/analytics/top_products':  {'profit'},
+    '/api/purchases/suggestions/product': {'cost_price'},
 }
 _HISTORY_KEYS = {'original_cost_price', 'current_cost_price', 'profit', 'cost_price'}
 
